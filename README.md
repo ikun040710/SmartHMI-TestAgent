@@ -1,39 +1,62 @@
 # SmartHMI-TestAgent
 
-基于 **Pytest + Playwright (POM) + OpenCV + LLM** 的工业 Web HMI 智能自动化测试原型项目。
+> **AI-Powered Industrial Web HMI Automation & Visual Testing Prototype**  
+> 基于 **Pytest + Playwright (POM) + OpenCV + 大模型 API / RAG + Streamlit** 的工业 Web HMI 智能自动化测试原型。
 
-## 当前进度：阶段 2 & 阶段 3（POM 自动化 + OpenCV 无 DOM 视觉校验已就绪）
+---
 
-### 目录说明
-- `target_hmi/generate_and_load_demo.py`：将 FUXA 官方演示工程中的离线西门子 S7 设备替换为内置内存模拟设备 `FuxaServer`，实现无硬件 PLC 下的全画面实时联动。
-- `config/settings.yaml`：测试环境地址、超时与截图/报告目录配置。
-- `pages/base_page.py` & `pages/hmi_panel_page.py`：POM（Page Object Model）页面封装层，隔离元素定位与测试用例逻辑，使用显式等待替代硬编码 `sleep`。
-- `vision/matcher.py`：基于 `CLAHE` 局部对比度增强 + OpenCV `matchTemplate` 的无 DOM 控件视觉定位与坐标点击模块。
-- `vision/anomaly_detector.py`：基于 `SSIM` 结构相似度的画面回归比对与差异轮廓标红模块，以及基于 HSV 颜色空间的液位/开关视觉状态校验。
-- `vision/debounce.py`：多帧连续采样防抖确认模块，抑制画面过渡或刷新瞬间引发的 Flaky 误报。
-- `vision/capture_assets.py`：从运行中的 FUXA 自动采集控件模板与基准截图，保存在 `data/`。
-- `tests/conftest.py`：Pytest 全局夹具与失败钩子（用例一旦失败，自动保存失败全屏截图与包含 Console 日志 / JS 报错 / Traceback 的 JSON 现场文件到 `artifacts/`）。
-- `tests/test_hmi_controls.py`：阶段 2 冒烟测试、开关联动 E2E 测试、滑块参数化数据驱动测试与 `0% / 100%` 边界测试。
-- `tests/test_hmi_visual.py`：阶段 3 纯视觉定位点击、液位 HSV 核验、SSIM 正常回归与异常差异标红测试。
+## 核心能力与架构
 
-## 快速运行
+针对工业 HMI 界面控件复杂、部分 SVG/画布元素难以依赖 DOM 定位、动态图表导致传统截图对比误报（Flaky）及失败日志人工排查耗时痛点，构建端到端智能测试闭环：
 
-1. 确保本地 FUXA 正在 `http://localhost:1881` 运行，并激活 `smarthmi` 环境：
-   ```bat
-   conda activate smarthmi
-   cd /d D:\train\SmartHMI-TestAgent
-   ```
+1. **POM 自动化测试底座（Playwright + Pytest）**：封装页面对象模型与显式等待（解决 SVG `textContent` 读取与 `noUiSlider` 初始化竞态），支持参数化数据驱动、极值边界测试及失败自动保存全屏截图 + 现场日志 JSON。
+2. **OpenCV 无 DOM 视觉校验与多帧防抖**：
+   - `matchTemplate`（支持 `CLAHE` 低对比度增强开关）实现 **0 DOM 依赖**控件坐标盲点；
+   - `SSIM` 结构相似度回归对比 + HSV 液位/开关颜色空间核验，自动框出差异区域；
+   - 连续 3 帧防抖确认机制，屏蔽动画过渡或刷新瞬间的误报。
+3. **LLM 用例生成 & 轻量 RAG 根因诊断**：
+   - 兼容智谱 `BigModel (glm-4-flash)` / DeepSeek / OpenAI SDK，通过 Pydantic 强约束输出结构化 JSON 用例并一键渲染 `Pytest` 骨架；
+   - 基于本地工业故障知识库（TF-IDF RAG）结合 Traceback 与浏览器 Console 日志，自动输出高可信度根因定位与修复建议；内置离线 Mock 兜底保障 CI 零 Token 稳定运行。
+4. **可视化工作台与 CI 流水线**：内置 3-Tab `Streamlit` 演示台与 `GitHub Actions` 自动回归测试。
 
-2. （可选）重新采集视觉模板与基准图：
-   ```bat
-   python -m vision.capture_assets
-   ```
+### 目录结构
+```text
+SmartHMI-TestAgent/
+├── ai_engine/                  # 大模型客户端、TF-IDF RAG 检索、用例生成与日志诊断
+├── config/settings.yaml        # 测试环境与超时配置
+├── data/
+│   ├── baselines/              # SSIM 基准截图
+│   ├── docs/                   # 本地 HMI 故障知识库 JSON
+│   ├── templates/              # OpenCV 控件模板截图
+│   └── sample_failure.json     # 失败现场示例
+├── pages/                      # Playwright POM 页面对象层
+├── target_hmi/                 # FUXA 免硬件实时联动工程生成脚本
+├── tests/                      # 14 条自动化测试（smoke / e2e / boundary / visual / unit）
+├── vision/                     # OpenCV 模板匹配、SSIM 对比、HSV 检测与多帧防抖
+├── .github/workflows/ci.yml    # GitHub Actions CI 流水线
+├── .env.example                # 大模型 API Key 环境变量模板
+└── app.py                      # Streamlit 3-Tab 可视化交互工作台
+```
 
-3. 运行自动化测试：
-   - **全量测试（11 条）**：`pytest -v`
-   - **仅跑阶段 3 视觉测试**：`pytest -m visual -v`
-   - **有界面慢放观察浏览器动作**：`pytest -v --headed --slowmo 300`
+---
 
-4. 查看报告与视觉调试图：
-   - 可视化测试报告：`reports\report.html`
-   - 视觉匹配框与 SSIM 异常标红对比图：`artifacts\visual_switch_match.png`、`artifacts\visual_ssim_anomaly_diff.png`
+## 快速上手
+
+### 1. 激活环境并配置智谱 API Key
+```bat
+conda activate smarthmi
+cd /d D:\train\SmartHMI-TestAgent
+copy .env.example .env
+```
+用记事本或 VS Code 打开 `.env`，将 `LLM_API_KEY` 替换为你的智谱 API Key（默认配置 `https://open.bigmodel.cn/api/paas/v4/` 与 `glm-4-flash`）。
+
+### 2. 运行测试套件（确保 FUXA 正在 `http://localhost:1881` 运行）
+- **仅跑离线单元测试（无需 FUXA 与 API Key）**：`pytest -m unit -v`
+- **运行全量 14 条测试**：`pytest -v`
+- **有界面慢放跑视觉测试**：`pytest -m visual -v --headed --slowmo 300`
+
+### 3. 启动 Streamlit 可视化交互工作台
+```bat
+streamlit run app.py
+```
+浏览器打开提示地址，即可体验 **AI 用例生成**、**一键跑自动化与视觉对比**、**RAG 失败日志根因诊断** 三大功能。

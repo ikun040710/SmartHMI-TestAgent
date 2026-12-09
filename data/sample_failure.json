@@ -1,0 +1,18 @@
+{
+  "test_name": "tests/test_hmi_controls.py::test_slider_updates_tank_and_gauge[chromium-50]",
+  "timestamp": "2026-12-09T18:50:12",
+  "url": "http://localhost:1881/",
+  "screenshot_path": "",
+  "console_logs": [
+    {
+      "type": "log",
+      "text": "FUXA v1.3.7-3114"
+    },
+    {
+      "type": "warning",
+      "text": "Socket.IO polling delayed during slider hydration"
+    }
+  ],
+  "page_errors": [],
+  "traceback": "hmi_page = <pages.hmi_panel_page.HmiPanelPage object>\ntarget_level = 50\n\n    def test_slider_updates_tank_and_gauge(hmi_page, target_level):\n        actual_tank = hmi_page.set_slider_level(target_level, tolerance=3.0)\n>       assert abs(actual_tank - target_level) <= 3.0\nE       AssertionError: Expected tank near 50, got 1.0 (noUiSlider aria-valuenow remained unchanged after immediate click)"
+}

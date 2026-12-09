@@ -1,0 +1,74 @@
+[
+  {
+    "doc_id": "KB-001",
+    "title": "HMI 界面数值显示 ##.## 且液位柱无响应",
+    "category": "设备连接与通信",
+    "symptoms": "液位数值文本显示 ##.## 或 --，拖动滑块后储液罐、圆形仪表均不更新",
+    "root_cause": "HMI 工程中的变量绑定到了离线硬件 PLC（如未连接的 Siemens S7 IP 192.168.1.134:102），导致设备通信断开无法读取实时值",
+    "solution": "无硬件 PLC 测试时，运行 python target_hmi/generate_and_load_demo.py 将设备切换为内置内存模拟设备 FuxaServer；若连真机，需检查 PLC 网段可达性与 102 端口防火墙",
+    "keywords": ["##.##", "SiemensS7", "PLC", "FuxaServer", "Device A", "通信断开", "不更新"]
+  },
+  {
+    "doc_id": "KB-002",
+    "title": "点击滑块后液位数值未变化（noUiSlider 初始化竞态）",
+    "category": "UI 自动化与 Flaky 治理",
+    "symptoms": "AssertionError Expected tank near target got old value；刚打开页面立刻点击滑块无效，几百毫秒后重试才生效",
+    "root_cause": "Angular 渲染出 .noUi-target DOM 后，noUiSlider 与 Socket.IO 的数据监听尚未完成水合绑定，过早点击导致事件被静默丢弃",
+    "solution": "在 wait_for_live_telemetry 中等待 .noUi-handle 出现 aria-valuenow 属性并适当稳定，同时在 set_slider_level 中校验 aria-valuenow 是否变化，未同步时自动重试一次点击",
+    "keywords": ["noUiSlider", "noUi-target", "noUi-handle", "aria-valuenow", "Flaky", "水合", "竞态", "滑块无效"]
+  },
+  {
+    "doc_id": "KB-003",
+    "title": "Playwright inner_text() 报错 Node is not an HTMLElement",
+    "category": "SVG 与 DOM 定位异常",
+    "symptoms": "playwright._impl._errors.Error: Locator.inner_text: Error: Node is not an HTMLElement",
+    "root_cause": "FUXA 工艺组态图中的液位文本、阀门和管道属于 SVG <g>/<text> 元素而非 HTML 元素，调用 inner_text() 会直接抛出类型异常",
+    "solution": "改用 locator.text_content() 或 evaluate('el => el.textContent') 读取 SVG 节点文本，并在 BasePage 中封装统一的 get_svg_text() 方法",
+    "keywords": ["Node is not an HTMLElement", "inner_text", "SVG", "text_content", "VAL_e4e0f91a"]
+  },
+  {
+    "doc_id": "KB-004",
+    "title": "OpenCV 小尺寸纯色图标开启 CLAHE 后模板匹配分骤降",
+    "category": "CV 视觉定位",
+    "symptoms": "switch_off.png 等 70x32 小图标开启 use_clahe=True 时 matchTemplate 得分跌至 0.70 左右导致匹配失败，关闭后为 0.999",
+    "root_cause": "CLAHE 默认 8x8 分块在极小纯色背景切片与 1280x800 全屏图像上的分块尺度不一致，局部直方图均衡放大了空白背景舍入噪声",
+    "solution": "在清晰数字屏幕截屏下保持 use_clahe=False；仅在外部相机拍屏、低对比度或反光工业触摸屏场景开启 CLAHE 预处理",
+    "keywords": ["CLAHE", "matchTemplate", "TM_CCOEFF_NORMED", "模板匹配", "score", "use_clahe"]
+  },
+  {
+    "doc_id": "KB-005",
+    "title": "SSIM 全屏对比误报（折线图时间戳每秒跳动引发 Flaky）",
+    "category": "视觉回归与防误报",
+    "symptoms": "HMI 界面功能正常，但全屏 SSIM 对比偶发低于阈值并框出右下角 My chart 时间轴区域",
+    "root_cause": "实时趋势图（My chart）横轴时间每秒自动滚动刷新，全屏静态截图对比会把正常时间推进误判为 UI 异常；若白底占比过高，局部变化还会稀释 SSIM 降幅",
+    "solution": "使用 crop_roi 限定静态监控控件 ROI（如 tank_roi），排除动态时间戳区域；配合 confirm_consecutive_frames 连续 3 帧防抖确认，并将清晰 UI 回归阈值设为 0.985",
+    "keywords": ["SSIM", "structural_similarity", "My chart", "crop_roi", "防抖", "误报", "0.985"]
+  },
+  {
+    "doc_id": "KB-006",
+    "title": "垂直滑块 0% / 100% 边界点击仅到 1% 或 99%",
+    "category": "边界值测试",
+    "symptoms": "Boundary 0% failed: tank=1.0 或 click top edge 得到 99，无法精准到达 0% 和 100% 极限边界",
+    "root_cause": "noUiSlider 轨道边缘 1px 处受边框与把手半径限制，单次鼠标点击只能落到 1% 或 99%；若坐标超出轨道 1px 则点击完全无效",
+    "solution": "点击轨道时先将 Y 坐标钳位在 [track_y+1, track_y+h-1] 内部，随后对获得焦点的 .noUi-handle 发送 ArrowDown / ArrowUp 键盘事件步进至精确 0% / 100%",
+    "keywords": ["Boundary", "0%", "100%", "ArrowDown", "ArrowUp", "边界", "tank=1.0"]
+  },
+  {
+    "doc_id": "KB-007",
+    "title": "开启水泵开关后阀门、管道或叶轮未联动激活",
+    "category": "业务联动异常",
+    "symptoms": "switch_1 已变绿（active），但阀门颜色仍为 #d8d8d8ff、管道未出现 display: unset 流动或水泵未旋转",
+    "root_cause": "FUXA 动画规则绑定的 Tag Bool 变量与开关写入的设备源不一致（如遗留 Device A），或 Server 轮询周期较长导致状态延迟",
+    "solution": "核查工程 JSON 中 pipe/valve/fan 的 variableSrc 是否全部指向 FuxaServer，并在测试中通过显式等待或短暂轮询确认状态收敛",
+    "keywords": ["pump", "valve", "pipe", "Tag Bool", "#595959ff", "display: unset", "水泵", "阀门"]
+  },
+  {
+    "doc_id": "KB-008",
+    "title": "浏览器无法访问 localhost:1881（ERR_CONNECTION_REFUSED）",
+    "category": "测试环境运维",
+    "symptoms": "playwright._impl._errors.Error: Page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:1881",
+    "root_cause": "本地 FUXA Node.js 后端服务未启动，或运行在 1881 端口的终端窗口已被关闭/崩溃",
+    "solution": "进入 D:\\train\\FUXA-master\\server 打开 CMD 执行 npm.cmd start，确认监听 1881 端口后重新运行 pytest",
+    "keywords": ["ERR_CONNECTION_REFUSED", "1881", "goto", "FUXA", "连接被拒绝", "服务未启动"]
+  }
+]

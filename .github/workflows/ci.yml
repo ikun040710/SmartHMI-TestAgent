@@ -1,0 +1,36 @@
+name: SmartHMI-TestAgent CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CI unit-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-html pyyaml pydantic openai numpy
+
+      - name: Run offline AI & RAG unit tests
+        run: |
+          pytest -m unit -v --override-ini="addopts=--html=reports/ci_unit_report.html --self-contained-html"
+
+      - name: Upload HTML test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-unit-test-report
+          path: reports/ci_unit_report.html
