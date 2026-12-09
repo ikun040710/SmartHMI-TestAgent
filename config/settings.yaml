@@ -1,0 +1,8 @@
+base_url: "http://localhost:1881"
+default_timeout_ms: 10000
+artifacts_dir: "artifacts"
+reports_dir: "reports"
+initial_tank_level: 35
+viewport:
+  width: 1280
+  height: 800
